@@ -1,4 +1,5 @@
 from contextlib import nullcontext
+from pathlib import Path
 from unittest.mock import Mock, call
 
 import pytest
@@ -269,12 +270,12 @@ def test_real_client_read_only(monkeypatch):
         assert [c.request.method for c in http.calls] == ["POST", "GET", "GET", "GET"]
 
 
-_CERT = {"cert_path": "/fixtures/secret.pem"}
+_CERT = {"cert_path": str(Path.cwd() / "fixtures" / "secret.pem")}
 _FULL_CERT = {
-    "cert_path": "/fixtures/second.pem",
+    "cert_path": str(Path.cwd() / "fixtures" / "second.pem"),
     "hostname": "secret.example",
-    "key_path": "/fixtures/secret.key",
-    "ca_path": "/fixtures/root.pem",
+    "key_path": str(Path.cwd() / "fixtures" / "secret.key"),
+    "ca_path": str(Path.cwd() / "fixtures" / "root.pem"),
     "min_days": 10,
 }
 
@@ -347,7 +348,7 @@ def test_missing_validator_and_unavailable_manager(manager):
     "certificates",
     [
         False, {}, [], "secret", [_CERT, None], [_CERT, {}], [_CERT, _CERT],
-        [{"cert_path": f"/fixtures/{i}.pem"} for i in range(65)],
+        [{"cert_path": str(Path.cwd() / "fixtures" / f"{i}.pem")} for i in range(65)],
         *[
             [_CERT, {**_FULL_CERT, field: value}]
             for field, value in [

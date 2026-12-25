@@ -1,5 +1,6 @@
 """Read-only certificate state; no access to the host's PKI."""
 
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -23,7 +24,7 @@ def test_certificate_state(monkeypatch, dry_run, response, expected):
     validate = Mock(side_effect=[response])
     monkeypatch.setattr(state, "__salt__", {"wazuh_certificate.validate": validate}, raising=False)
     monkeypatch.setattr(state, "__opts__", {"test": dry_run}, raising=False)
-    cert = {"cert_path": "/fixtures/secret.pem", "hostname": "secret.example", "min_days": 1}
+    cert = {"cert_path": str(Path.cwd() / "fixtures" / "secret.pem"), "hostname": "secret.example", "min_days": 1}
     ret = state.valid("007", certificate=cert)
     assert ret["name"] == "007"
     assert ret["result"] is expected
@@ -34,8 +35,8 @@ def test_certificate_state(monkeypatch, dry_run, response, expected):
 
 @pytest.mark.parametrize(
     "name,certificate",
-    [("/fixtures/secret", {"cert_path": "/fixtures/secret"}), ("test", {"password": "secret"}),
-     ("test", {"cert_path": "/fixtures/secret", "min_days": False}), ("test", None)],
+    [("/fixtures/secret", {"cert_path": str(Path.cwd() / "fixtures" / "secret")}), ("test", {"password": "secret"}),
+     ("test", {"cert_path": str(Path.cwd() / "fixtures" / "secret"), "min_days": False}), ("test", None)],
 )
 def test_bad_state_input(monkeypatch, name, certificate):
     from saltext.wazuh.states import wazuh_certificate as state

@@ -119,7 +119,7 @@ def test_time_failures(pki, start, end, error):
     ],
 )
 def test_invalid_input_before_io(options):
-    options.setdefault("cert_path", "/not-read.pem")
+    options.setdefault("cert_path", str(Path.cwd() / "not-read.pem"))
     assert module.validate(**options) == {"valid": False, "errors": ["invalid_input"]}
 
 
@@ -132,7 +132,7 @@ def test_mixed_unc_rejected_before_io(monkeypatch, path):
 
 def test_backend_missing(monkeypatch):
     monkeypatch.setitem(sys.modules, "cryptography", None)
-    assert module.validate("/not-read.pem") == {"valid": False, "errors": ["backend_unavailable"]}
+    assert module.validate(str(Path.cwd() / "not-read.pem")) == {"valid": False, "errors": ["backend_unavailable"]}
 
 
 def test_invalid_files_redacted(pki):
