@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 (unreleased)
+
+- Allow an explicit 5.0 enrollment listener port, validated before file or API operations.
+- Test the 5.0.0 API version string and distinguish schema checks from live testing.
+
 ## 1.2.0 (unreleased)
 
 - Pin the agent name for name lookups and optionally explicit IDs; recheck desired

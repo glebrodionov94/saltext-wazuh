@@ -8,13 +8,14 @@ from saltext.wazuh.states import wazuh_rbac
 from saltext.wazuh.utils.errors import ProtocolError
 
 
-def test_api_major_check(monkeypatch):
+@pytest.mark.parametrize("version", ["v5.0.0", "v5.0.4"])
+def test_api_major_check(monkeypatch, version):
     api = Mock()
     api.profile.api_major = 5
-    api.request.return_value = {"api_version": "v5.0.4", "hostname": "node"}
+    api.request.return_value = {"api_version": version, "hostname": "node"}
     monkeypatch.setattr(wazuh_manager, "__salt__", {}, raising=False)
     monkeypatch.setattr(wazuh_manager, "client", lambda *args: nullcontext(api))
-    assert wazuh_manager.api_info()["api_version"] == "v5.0.4"
+    assert wazuh_manager.api_info()["api_version"] == version
     api.request.return_value = {"api_version": "v4.14.7"}
     with pytest.raises(ProtocolError):
         wazuh_manager.api_info()

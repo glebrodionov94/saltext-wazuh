@@ -10,14 +10,18 @@ from saltext.wazuh.utils.errors import ConfigError
 
 
 @pytest.mark.skipif(os.name != "posix", reason="POSIX secret file")
-def test_token_saved_not_returned(monkeypatch, tmp_path):
+@pytest.mark.parametrize("port", [None, 2517])
+def test_token_saved_not_returned(monkeypatch, tmp_path, port):
     api = Mock()
     api.profile.api_major = 5
     api.request.return_value = {"id": "abc", "token": "credential", "address": "wazuh.test", "expires": "soon"}
     monkeypatch.setattr(wazuh_token, "__salt__", {}, raising=False)
     monkeypatch.setattr(wazuh_token, "client", lambda *args: nullcontext(api))
     dest = tmp_path / "enrollment"
-    result = wazuh_token.create("wazuh.test", str(dest))
+    options = {} if port is None else {"port": port}
+    result = wazuh_token.create("wazuh.test", str(dest), **options)
+    body = api.request.call_args.kwargs["body"]
+    assert ("port" not in body) if port is None else (body["port"] == port)
     assert result["id"] == "abc" and "token" not in result
     assert dest.read_text() == "credential\n"
     assert dest.stat().st_mode & 0o777 == 0o600
@@ -33,3 +37,11 @@ def test_beacon_only_emits_changes(monkeypatch):
     assert wazuh_health.beacon([{}])[0]["status"] == "green"
     assert wazuh_health.beacon([{}]) == []
     assert wazuh_health.beacon([{}])[0]["previous"] == "green"
+
+
+@pytest.mark.parametrize("port", [False, 0, -1, 65536, "1517"])
+def test_token_rejects_bad_port_before_creating_file(tmp_path, port):
+    path = tmp_path / "enrollment"
+    with pytest.raises(ConfigError, match="port"):
+        wazuh_token.create("wazuh.test", str(path), port=port)
+    assert not path.exists()

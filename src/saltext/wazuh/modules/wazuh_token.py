@@ -23,12 +23,15 @@ def list_(profile="default"):
         return api.items("/agents/enrollment-tokens", id_key="id")
 
 
-def create(address, output_file, ttl="1h", max_uses=1, description="Salt enrollment", profile="default"):
+def create(address, output_file, ttl="1h", max_uses=1, description="Salt enrollment", profile="default", port=None):
     """Mint a token and write it once to a new mode-0600 file on a trusted POSIX controller.
 
+    Optional port overrides the manager listener port embedded in the token.
     The output path must not exist and its parent must be controlled by the operator.
     The token is not returned through the Salt job cache. Back up or revoke it if needed.
     """
+    if port is not None and (type(port) is not int or not 1 <= port <= 65535):
+        raise ConfigError("Listener port must be an integer from 1 to 65535")
     if os.name != "posix":
         raise ConfigError("Token output files are supported on POSIX controllers only")
     if not isinstance(address, str) or not address or len(address) > 253:
@@ -59,6 +62,7 @@ def create(address, output_file, ttl="1h", max_uses=1, description="Salt enrollm
                 data = api.request("POST", "/agents/enrollment-tokens", body={
                     "address": address, "ttl": ttl, "max_uses": max_uses,
                     "description": description,
+                    **({"port": port} if port is not None else {}),
                 })
             if not isinstance(data, dict) or not isinstance(data.get("token"), str) or not data["token"]:
                 raise ProtocolError("Token response lacks credential")

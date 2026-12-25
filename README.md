@@ -6,9 +6,11 @@ An independent, production-oriented Salt extension for Wazuh API and Indexer adm
 Use the separate [wazuh-formula](https://github.com/glebrodionov94/wazuh-formula)
 formula to manage packages, services and OSSEC configuration. This package manages Wazuh resources after deployment.
 
-**Source version:** 1.2.0 (unreleased). Public Salt interface is versioned; live-cluster compatibility is not certified.
-The implementation references Wazuh 4.14.7, the 5.0.4 release branch and the upstream 5.x development API.
-The 5.x profile is contract-tested against 5.0.4; do not assume every 5.x release exposes identical endpoints.
+**Source version:** 1.3.0 (unreleased). Public Salt interface is versioned; live-cluster compatibility is not certified.
+The 4.x manager lab used 4.14.12. For Wazuh 5.0.0, manager diagnostics and
+enrollment request paths were checked against the packaged OpenAPI spec, not a
+running cluster. Version parsing tests also use a synthetic 5.0.4 response;
+that is not a release or compatibility claim. Verify each optional API separately.
 
 ## Installation
 
@@ -71,6 +73,14 @@ By default HTTP proxy environment variables are ignored; `trust_env: true` expli
 For the Wazuh 5.x manager, set `api_major: 5` and specify the node name in
 manager status commands. Version-specific functions refuse unsupported profiles.
 
+### Wazuh 5.0 listener ports
+
+`wazuh_token.create` accepts an optional integer `port` (1..65535) for the
+endpoint embedded in the token. Omit it to use the manager-configured port.
+When specifying a port, align it with `wazuh_deploy:manager:remote_port` and
+`wazuh_deploy:manager_port` on endpoints. Use a protected, new POSIX output
+file and a secure delivery mechanism. Do not copy tokens to pillar or file roots.
+
 ## Execution modules
 
 | Module | Operations |
@@ -80,7 +90,7 @@ manager status commands. Version-specific functions refuse unsupported profiles.
 | wazuh_manager | api_info, info, status, validate |
 | wazuh_cluster | status, nodes, health |
 | wazuh_indexer | info, health, nodes, stats, settings, update_settings |
-| wazuh_content | resources, create, update (5.0.4 draft Content Manager) |
+| wazuh_content | resources, create, update (experimental draft Content Manager) |
 | wazuh_token | list, create, revoke (5.x; secret saved to a private file) |
 | wazuh_rbac | list, get, create_user, rotate_password, create_role, create_policy, update_policy, attach, detach, remove |
 | wazuh_inventory | get (4.x Syscollector, read-only) |
@@ -249,7 +259,7 @@ local_rules.xml:
 
 The state writes only user directories, verifies canonical XML after mutation and
 never restarts the server. Validate and schedule the reload independently.
-For 5.0.4, use `wazuh_content.resources` to enumerate draft, test or custom
+For compatible development builds, use `wazuh_content.resources` to enumerate draft, test or custom
 resources. `wazuh_content.create` and `wazuh_content.update` require explicit
 confirmation and `allow_content_writes: true` in the Indexer profile. These are
 imperative draft-only operations, not states; create returns the server-generated
