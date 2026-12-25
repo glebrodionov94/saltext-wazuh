@@ -6,18 +6,18 @@ An independent, production-oriented Salt extension for Wazuh API and Indexer adm
 Use the separate [wazuh-saltstack](https://github.com/glebrodionov94/wazuh-saltstack)
 formula to install packages, services and certificates. This package manages Wazuh resources after deployment.
 
-**Status:** 0.1.0 development preview. Live-cluster compatibility is not certified.
+**Release:** 1.0.0. Public Salt interface is versioned; live-cluster compatibility is not certified.
 The implementation references Wazuh 4.14.7, the 5.0.4 release branch and the upstream 5.x development API.
-The 5.x profile is experimental; do not assume every 5.x release exposes identical endpoints.
+The 5.x profile is contract-tested against 5.0.4; do not assume every 5.x release exposes identical endpoints.
 
 ## Installation
 
 Install on a dedicated management minion (and optionally the master for runners),
 not on every Wazuh-monitored endpoint. Use the same Python environment as Salt.
-The project is not yet published to PyPI.
+The package is distributed through GitHub Releases; PyPI publication requires separate setup.
 
 ```bash
-git clone https://github.com/glebrodionov94/saltext-wazuh.git
+git clone --branch v1.0.0 https://github.com/glebrodionov94/saltext-wazuh.git
 cd saltext-wazuh
 salt-pip install .
 ```
@@ -77,13 +77,14 @@ manager status commands. Version-specific functions refuse unsupported profiles.
 | --- | --- |
 | wazuh_agent | list, get, summary, groups, add_group, remove_group, restart, reload (5.x), remove |
 | wazuh_group | list, get, members, create, remove, configuration_hash, set_configuration |
-| wazuh_manager | info, status, validate |
+| wazuh_manager | api_info, info, status, validate |
 | wazuh_cluster | status, nodes, health |
-| wazuh_indexer | info, health, nodes, stats (read-only) |
+| wazuh_indexer | info, health, nodes, stats, settings, update_settings |
+| wazuh_content | resources, create, update (5.0.4 draft Content Manager) |
 | wazuh_token | list, create, revoke (5.x; secret saved to a private file) |
 | wazuh_rbac | list, get, create_user, rotate_password, create_role, create_policy, update_policy, attach, detach, remove |
 | wazuh_inventory | get (4.x Syscollector, read-only) |
-| wazuh_ruleset | rules, decoders, rule_files, decoder_files (4.x read-only) |
+| wazuh_ruleset | rules, decoders, rule_files, decoder_files, file_hash (4.x) |
 
 ```bash
 salt 'wazuh-controller' wazuh_agent.list status=active
@@ -193,7 +194,7 @@ on the master separately; the extension does not perform autonomous remediation.
 
 ```bash
 python -m pip install -e '.[tests,dev]'
-python -m pytest -m 'not integration'
+python -m pytest -m 'not integration and not functional'
 ruff check --select E4,E7,E9,F src tests
 python -m build
 ```
@@ -205,3 +206,45 @@ This independent extension follows the package namespace and Salt loader convent
 of [salt-extension-copier](https://github.com/salt-extensions/salt-extension-copier).
 It is not affiliated with or endorsed by Salt Project or Wazuh.
 Licensed under Apache-2.0.
+
+
+## 1.0 configuration management
+
+Indexer setting writes require an exact index allowlist in the Indexer profile.
+Do not use aliases, wildcard patterns or hidden system indices.
+
+```yaml
+# Under wazuh:profiles:default:indexer:
+managed_indices:
+  - wazuh-events-example
+allow_content_writes: false
+```
+
+```yaml
+wazuh-events-example:
+  wazuh_indexer.settings:
+    - settings:
+        number_of_replicas: 2
+        refresh_interval: 5s
+```
+
+The state permits only positive replica counts and positive refresh intervals.
+Verify capacity, shard allocation and monitoring impact on your own deployment.
+To reconcile a 4.x user rule or decoder file:
+
+```yaml
+local_rules.xml:
+  wazuh_ruleset.file_present:
+    - kind: rules
+    - source: salt://wazuh-config/local_rules.xml
+    - allow_update: true
+```
+
+The state writes only user directories, verifies canonical XML after mutation and
+never restarts the server. Validate and schedule the reload independently.
+For 5.0.4, use `wazuh_content.resources` to enumerate draft, test or custom
+resources. `wazuh_content.create` and `wazuh_content.update` require explicit
+confirmation and `allow_content_writes: true` in the Indexer profile. These are
+imperative draft-only operations, not states; create returns the server-generated
+UUID and is never automatically retried. No promotion or deletion of content
+is implemented. See [the release notes](docs/release-1.0.0.md).

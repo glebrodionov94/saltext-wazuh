@@ -3,10 +3,10 @@
 Run unit tests:
 
     python -m pip install -e '.[tests,dev]'
-    python -m pytest -m 'not integration' --cov=saltext.wazuh
+    python -m pytest -m 'not integration and not functional' --cov=saltext.wazuh
 
 The CI workflow runs unit tests, checks Python syntax and lint, builds the
-wheel/sdist and validates Salt loader discovery on selected Salt versions.
+wheel/sdist and validates Salt loader discovery on selected Salt versions. The functional suite starts a disposable HTTPS API fixture and exercises real salt-call, TLS, pagination, test mode and repeated state application; it does not claim to be a real Wazuh installation.
 
 Real Wazuh API checks are explicitly opt-in:
 
@@ -23,3 +23,9 @@ and test mode, token lifecycle on 5.x, RBAC denial and partial failures,
 large inventories, TLS rotation, and loss of connectivity. Do not point mutation
 tests at a production system. Run the full acceptance matrix for each supported
 Wazuh/Salt version. Passing mocked unit tests alone does not establish compatibility.
+
+To run the functional suite from a Salt-enabled Python environment with OpenSSL:
+
+    python -m pytest -m functional
+
+A complete real-cluster acceptance test remains a deployment-specific gate.

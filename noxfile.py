@@ -4,7 +4,7 @@ import nox
 @nox.session
 def tests(session):
     session.install(".[tests]")
-    session.run("pytest", "-m", "not integration", "--cov=saltext.wazuh", *session.posargs)
+    session.run("pytest", "-m", "not integration and not functional", "--cov=saltext.wazuh", *session.posargs)
 
 
 @nox.session

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "saltext.wazuh"
-version = "0.1.0"
+version = "1.0.0"
 description = "Salt extension for Wazuh API and indexer management"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -12,7 +12,7 @@ license = "Apache-2.0"
 authors = [{name = "saltext-wazuh contributors"}]
 keywords = ["salt-extension", "saltstack", "wazuh", "security"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: System Administrators",
     "Programming Language :: Python :: 3 :: Only",
     "Operating System :: OS Independent",
@@ -44,7 +44,7 @@ namespaces = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
-markers = ["integration: opt-in real Wazuh API tests"]
+markers = ["integration: opt-in real Wazuh API tests", "functional: real Salt loader and local HTTPS fixture"]
 
 [tool.ruff]
 target-version = "py310"

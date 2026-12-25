@@ -1,6 +1,6 @@
 # Security policy
 
-This project is an initial development preview. No release is certified for production.
+Version 1.x is the maintained public interface. No release is certified against every live Wazuh deployment.
 Report vulnerabilities privately using GitHub private vulnerability reporting if
 enabled; otherwise contact the repository owner privately. Do not post passwords,
 tokens, private keys or sensitive API output in issues.
@@ -25,3 +25,5 @@ tokens, private keys or sensitive API output in issues.
   Salt fileserver contents are not secret; do not use them to deliver credentials.
 - No automatic rollback or locking across controllers. Serialize mutations and test
   in an isolated deployment; back up Wazuh and its security configuration first.
+
+Indexer writes are restricted to exact names in the configured allowlist and to the documented settings. Content writes require a distinct opt-in and explicit confirmation; only the draft space is edited. No automatic promotion or security-index writes are provided.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0 (2026-12-25)
+
+- Define a versioned public Salt API and GitHub Release process gated by CI.
+- Add scoped Indexer settings states and 5.0.4 Content Manager draft operations.
+- Reconcile local Wazuh 4.x XML rules and decoders, and explicitly absent custom RBAC resources.
+- Verify Manager API major version and test through installed Salt over trusted HTTPS.
+- Expand unit tests and release documentation. Live Wazuh cluster validation remains separate.
+
 ## 0.1.0 (development preview)
 
 - Named manager and indexer profiles; mandatory TLS verification and optional SDB.
