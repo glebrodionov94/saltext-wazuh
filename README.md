@@ -3,10 +3,10 @@
 [![CI](https://github.com/glebrodionov94/saltext-wazuh/actions/workflows/ci.yml/badge.svg)](https://github.com/glebrodionov94/saltext-wazuh/actions/workflows/ci.yml)
 
 An independent, production-oriented Salt extension for Wazuh API and Indexer administration.
-Use the separate [wazuh-saltstack](https://github.com/glebrodionov94/wazuh-saltstack)
-formula to install packages, services and certificates. This package manages Wazuh resources after deployment.
+Use the separate [wazuh-formula](https://github.com/glebrodionov94/wazuh-formula)
+formula to manage packages, services and OSSEC configuration. This package manages Wazuh resources after deployment.
 
-**Release:** 1.0.0. Public Salt interface is versioned; live-cluster compatibility is not certified.
+**Source version:** 1.1.0 (unreleased). Public Salt interface is versioned; live-cluster compatibility is not certified.
 The implementation references Wazuh 4.14.7, the 5.0.4 release branch and the upstream 5.x development API.
 The 5.x profile is contract-tested against 5.0.4; do not assume every 5.x release exposes identical endpoints.
 
@@ -17,7 +17,7 @@ not on every Wazuh-monitored endpoint. Use the same Python environment as Salt.
 The package is distributed through GitHub Releases; PyPI publication requires separate setup.
 
 ```bash
-git clone --branch v1.0.0 https://github.com/glebrodionov94/saltext-wazuh.git
+git clone https://github.com/glebrodionov94/saltext-wazuh.git
 cd saltext-wazuh
 salt-pip install .
 ```
@@ -104,7 +104,8 @@ are independent.
 
 ```yaml
 production:
-  wazuh_group.present: []
+  wazuh_group.present:
+    - source: salt://wazuh-data/linux/agent.conf  # optional, 1.1.0+
 
 server-01:
   wazuh_agent.managed:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 (unreleased)
+
+- `wazuh_group.present` accepts optional `source` and `saltenv`. Validate XML before
+  creation, plan absent groups without fetching missing files, verify writes, and
+  distinguish a confirmed creation from a pending configuration update on failure.
+- Add isolated negative authentication, connection and certificate tests.
+- Point deployment instructions to `wazuh-formula`.
+
 ## 1.0.0 (2026-12-25)
 
 - Define a versioned public Salt API and GitHub Release process gated by CI.

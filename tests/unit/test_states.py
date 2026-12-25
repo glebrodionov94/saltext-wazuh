@@ -112,3 +112,51 @@ def test_rbac_removal_requires_confirmation(monkeypatch):
     result = wazuh_rbac.user_roles("automation", ["reader"], exact=True)
     assert result["result"] is False
     api.request.assert_not_called()
+
+
+def test_group_with_source_plans_without_reading_missing_group(monkeypatch, tmp_path):
+    api = Mock()
+    setup_state(monkeypatch, wazuh_group, api, True)
+    api.items.return_value = []
+    path = tmp_path / "agent.conf"
+    path.write_text("<agent_config/>")
+    monkeypatch.setattr(wazuh_group, "__salt__", {"cp.cache_file": lambda *a, **k: path})
+    result = wazuh_group.present("linux", source="salt://linux.conf")
+    assert result["result"] is None and result["changes"]["new_sha256"]
+    api.request.assert_not_called()
+
+
+def test_bad_group_file_fails_before_creation(monkeypatch, tmp_path):
+    api = Mock()
+    setup_state(monkeypatch, wazuh_group, api)
+    path = tmp_path / "agent.conf"
+    path.write_text("<invalid/>")
+    monkeypatch.setattr(wazuh_group, "__salt__", {"cp.cache_file": lambda *a, **k: path})
+    result = wazuh_group.present("linux", source="salt://linux.conf")
+    assert result["result"] is False and not result["changes"]
+    api.items.assert_not_called()
+    api.request.assert_not_called()
+
+
+def test_group_partial_failure_records_creation_and_converges(monkeypatch, tmp_path):
+    api = Mock()
+    setup_state(monkeypatch, wazuh_group, api)
+    path = tmp_path / "agent.conf"
+    path.write_text("<agent_config><syscheck><frequency>43200</frequency></syscheck></agent_config>")
+    monkeypatch.setattr(wazuh_group, "__salt__", {"cp.cache_file": lambda *a, **k: path})
+    found = [{"name": "linux"}]
+    api.items.side_effect = [[], found, found, found]
+    create = Mock()
+    write = Mock(side_effect=[RuntimeError("sensitive response"), None])
+    monkeypatch.setattr(wazuh_group, "create_group", create)
+    monkeypatch.setattr(wazuh_group, "set_group_config", write)
+    desired = wazuh_group.digest(path.read_text())
+    monkeypatch.setattr(wazuh_group, "group_config_hash", Mock(side_effect=["old", desired, desired]))
+    first = wazuh_group.present("linux", source="salt://linux.conf")
+    assert first["result"] is False and first["changes"]["created"] == "linux"
+    assert "sensitive response" not in str(first) and "<agent_config" not in str(first)
+    assert write.call_count == 1
+    assert wazuh_group.present("linux", source="salt://linux.conf")["result"] is True
+    assert not wazuh_group.present("linux", source="salt://linux.conf")["changes"]
+    create.assert_called_once()
+    assert write.call_count == 2

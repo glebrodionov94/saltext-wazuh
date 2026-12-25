@@ -19,23 +19,55 @@ def __virtual__():
     return __virtualname__
 
 
-def present(name, profile="default"):
-    """Ensure the group exists. Supports Salt test mode."""
+def _source(source, saltenv):
+    if not isinstance(source, str) or not source.startswith("salt://"):
+        raise ConfigError("Configuration source must be a salt:// URL")
+    path = __salt__["cp.cache_file"](source, saltenv=saltenv)
+    if not path:
+        raise ConfigError("Unable to cache configuration source")
+    with open(path, encoding="utf-8") as handle:
+        xml = handle.read(2 * 1024 * 1024 + 1)
+    return xml, digest(xml)
+
+
+def present(name, profile="default", source=None, saltenv="base"):
+    """Ensure a group and optionally a complete agent.conf in a single plan.
+
+    Validate the trusted salt:// file before any mutation. A missing group
+    has no configuration to fetch in test mode. Never log the XML itself.
+    """
     changes = {}
+    created = False
     try:
         group_id(name)
+        xml, desired = _source(source, saltenv) if source is not None else (None, None)
         with client(__salt__, profile) as api:
-            if named(groups(api), name):
-                return ret(name, comment="Group already exists")
-            changes = {"old": None, "new": name}
+            exists = named(groups(api), name) is not None
+            if not exists:
+                changes.update(old=None, new=name)
+            if xml is not None:
+                current = group_config_hash(api, name) if exists else None
+                if current != desired:
+                    changes.update(old_sha256=current, new_sha256=desired)
+            if not changes:
+                return ret(name, comment="Group already matches")
             if __opts__.get("test", False):
-                return ret(name, None, "Group would be created", changes)
-            create_group(api, name)
-            if not named(groups(api), name):
-                raise ProtocolError("Group creation could not be verified")
-        return ret(name, comment="Group created", changes=changes)
+                return ret(name, None, "Group would be reconciled", changes)
+            if not exists:
+                create_group(api, name)
+                if not named(groups(api), name):
+                    raise ProtocolError("Group creation could not be verified")
+                created = True
+            if "new_sha256" in changes:
+                set_group_config(api, name, xml)
+                if group_config_hash(api, name) != desired:
+                    raise ProtocolError("Shared configuration update could not be verified")
+        return ret(name, comment="Group reconciled", changes=changes)
     except Exception as exc:
-        return state_error(name, exc, {"attempted": changes} if changes else None)
+        detail = {"attempted": changes} if changes else {}
+        if created:
+            detail["created"] = name
+        return state_error(name, exc, detail)
 
 
 def absent(name, confirm=False, profile="default"):
@@ -70,14 +102,7 @@ def configuration(name, source, saltenv="base", profile="default"):
     changes = {}
     try:
         group_id(name)
-        if not isinstance(source, str) or not source.startswith("salt://"):
-            raise ConfigError("Configuration source must be a salt:// URL")
-        path = __salt__["cp.cache_file"](source, saltenv=saltenv)
-        if not path:
-            raise ConfigError("Unable to cache configuration source")
-        with open(path, encoding="utf-8") as handle:
-            xml = handle.read(2 * 1024 * 1024 + 1)
-        desired = digest(xml)
+        xml, desired = _source(source, saltenv)
         with client(__salt__, profile) as api:
             current = group_config_hash(api, name)
             if current == desired:

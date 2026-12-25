@@ -29,3 +29,15 @@ To run the functional suite from a Salt-enabled Python environment with OpenSSL:
     python -m pytest -m functional
 
 A complete real-cluster acceptance test remains a deployment-specific gate.
+
+## Disposable local manager checks (1.1.0)
+
+For an isolated Wazuh 4.14.12 manager on the same VM, run the integration suite
+with `WAZUH_NEGATIVE_LAB=1` **only** when `https://localhost:55000` is a disposable
+self-signed test endpoint. The opt-in cases check an untrusted certificate,
+a refused connection and a synthetic unauthorized account. A failed authentication
+may count against login limits. The read-only cases use the variables above.
+
+For real group reconciliation also run `tests/resources.py` from
+[wazuh-formula](https://github.com/glebrodionov94/wazuh-formula) in the isolated
+manager guest. This is a mutating acceptance test, never a production smoke check.
