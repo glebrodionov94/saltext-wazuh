@@ -6,7 +6,7 @@ An independent, production-oriented Salt extension for Wazuh API and Indexer adm
 Use the separate [wazuh-formula](https://github.com/glebrodionov94/wazuh-formula)
 formula to manage packages, services and OSSEC configuration. This package manages Wazuh resources after deployment.
 
-**Source version:** 1.3.0 (unreleased). Public Salt interface is versioned; live-cluster compatibility is not certified.
+**Source version:** 1.4.0 (unreleased). Public Salt interface is versioned; live-cluster compatibility is not certified.
 The 4.x manager lab used 4.14.12. For Wazuh 5.0.0, manager diagnostics and
 enrollment request paths were checked against the packaged OpenAPI spec, not a
 running cluster. Version parsing tests also use a synthetic 5.0.4 response;
@@ -265,3 +265,27 @@ confirmation and `allow_content_writes: true` in the Indexer profile. These are
 imperative draft-only operations, not states; create returns the server-generated
 UUID and is never automatically retried. No promotion or deletion of content
 is implemented. See [the release notes](docs/release-1.0.0.md).
+
+## Диагностика и управление с контроллера (1.4.0)
+
+На контроллере с [настроенным профилем](#configuration) сначала проверьте
+[параметры подключения](docs/wazuh_config.md), затем [состояние Manager](docs/health.md).
+Проверка [локального сертификата](docs/certificates.md) выполняется отдельно, на узле,
+где лежат файлы. [Сравнение с эталоном](docs/wazuh_drift.md) не исправляет расхождения.
+
+```bash
+# Агент уже зарегистрирован. Зафиксируйте имя и ID именно этого агента из API.
+salt-call --local wazuh_enrollment.verify edge-01 'identifier="001"' 'groups=[linux]' attempts=3 interval=5
+# Только 4.x: результаты имеющихся проверок, без запуска сканирования.
+salt-call --local wazuh_sca.policies 'identifier="001"'
+# Только для настроенного профиля Indexer 4.x. Подставьте имя конкретного индекса.
+salt-call --local wazuh_vulnerability.count wazuh-states-vulnerabilities-example 'identifier="001"'
+```
+
+Успех регистрации подтверждает только `ready: true`. Проверка ждёт статуса `active`
+и наличия всех указанных групп, а не их точного равенства. Модуль не выдаёт ключи.
+`count` считает записи, не уникальные CVE. Нулевое значение не доказывает, что
+агент отправил инвентаризацию. Ошибку API нельзя принимать за ноль.
+
+Для `wazuh_group.present` в 4.x выберите `source` или `policies`, но не оба.
+Оба режима заменяют `agent.conf` целиком. См. [примеры политик](https://github.com/glebrodionov94/wazuh-formula/blob/main/docs/policies.md).

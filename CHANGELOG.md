@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0 (unreleased)
+
+- Check manager health, local certificates, connection settings and drift without returning credentials.
+- Verify enrolled agents from a controller. Read existing SCA and inventory totals on 4.x.
+- Accept typed 4.x policies in wazuh_group.present as an alternative to a complete XML source.
+
 ## 1.3.0 (unreleased)
 
 - Allow an explicit 5.0 enrollment listener port, validated before file or API operations.

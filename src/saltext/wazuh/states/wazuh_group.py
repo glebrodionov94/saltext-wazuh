@@ -1,5 +1,8 @@
 """Declarative Wazuh groups and shared configuration."""
+import re
+
 from saltext.wazuh.utils.errors import ConfigError, ProtocolError
+from saltext.wazuh.utils.policy import compile_policy
 from saltext.wazuh.utils.resources import (
     create_group,
     delete_group,
@@ -7,6 +10,7 @@ from saltext.wazuh.utils.resources import (
     group_id,
     groups,
     named,
+    require_major,
     set_group_config,
 )
 from saltext.wazuh.utils.salt import client, ret, state_error
@@ -30,18 +34,35 @@ def _source(source, saltenv):
     return xml, digest(xml)
 
 
-def present(name, profile="default", source=None, saltenv="base"):
+def _check_policy_api(api):
+    require_major(api, 4)
+    info = api.request("GET", "/")
+    version = info.get("api_version") if isinstance(info, dict) else None
+    if not isinstance(version, str) or not re.fullmatch(r"v?4[.][0-9]+[.][0-9]+", version):
+        raise ProtocolError("Group policies require a verified Wazuh 4.x API version")
+
+
+def present(name, profile="default", source=None, saltenv="base", policies=None):
     """Ensure a group and optionally a complete agent.conf in a single plan.
 
-    Validate the trusted salt:// file before any mutation. A missing group
+    Validate either a trusted salt:// source or structured 4.x policies
+    before contacting the manager. A missing group
     has no configuration to fetch in test mode. Never log the XML itself.
     """
     changes = {}
     created = False
     try:
         group_id(name)
-        xml, desired = _source(source, saltenv) if source is not None else (None, None)
+        xml = desired = None
+        if policies is not None:
+            if source is not None:
+                raise ConfigError("source and policies are mutually exclusive")
+            xml, desired = compile_policy(policies)
+        elif source is not None:
+            xml, desired = _source(source, saltenv)
         with client(__salt__, profile) as api:
+            if policies is not None:
+                _check_policy_api(api)
             exists = named(groups(api), name) is not None
             if not exists:
                 changes.update(old=None, new=name)

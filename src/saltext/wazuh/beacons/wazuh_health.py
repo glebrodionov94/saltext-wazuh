@@ -1,4 +1,7 @@
 """Emit changes in Indexer health; suppress repeated identical events."""
+
+from saltext.wazuh.utils import health
+
 __virtualname__ = "wazuh_health"
 
 
@@ -28,13 +31,7 @@ def beacon(config):
     for item in config:
         options.update(item)
     profile = options.get("profile", "default")
-    try:
-        data = __salt__["wazuh_indexer.health"](profile=profile)
-        status = data.get("status", "unknown")
-        if status not in ("green", "yellow", "red"):
-            status = "unknown"
-    except Exception:
-        status = "unreachable"
+    status = health.indexer_status(__salt__, profile)
     key = f"saltext.wazuh.health.{profile}"
     previous = __context__.get(key)
     __context__[key] = status

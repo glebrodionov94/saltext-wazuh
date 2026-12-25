@@ -31,7 +31,8 @@ def test_token_saved_not_returned(monkeypatch, tmp_path, port):
 
 
 def test_beacon_only_emits_changes(monkeypatch):
-    health = Mock(side_effect=[{"status": "green"}, {"status": "green"}, {"status": "red"}])
+    green = {"status": "green", "timed_out": False, "number_of_nodes": 1}
+    health = Mock(side_effect=[green, green, dict(green, status="red")])
     monkeypatch.setattr(wazuh_health, "__salt__", {"wazuh_indexer.health": health}, raising=False)
     monkeypatch.setattr(wazuh_health, "__context__", {}, raising=False)
     assert wazuh_health.beacon([{}])[0]["status"] == "green"
