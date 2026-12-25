@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 (unreleased)
+
+- Add local certificate assertions and optional TLS material checks to Manager health.
+- Support local Manager XML snapshots and explicit restoration with the service stopped and masked.
+- Add opt-in controller-only sequential restart for 4.x (not live-cluster qualified).
+
 ## 1.4.0 (unreleased)
 
 - Check manager health, local certificates, connection settings and drift without returning credentials.

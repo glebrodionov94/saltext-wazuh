@@ -6,7 +6,7 @@ An independent, production-oriented Salt extension for Wazuh API and Indexer adm
 Use the separate [wazuh-formula](https://github.com/glebrodionov94/wazuh-formula)
 formula to manage packages, services and OSSEC configuration. This package manages Wazuh resources after deployment.
 
-**Source version:** 1.4.0 (unreleased). Public Salt interface is versioned; live-cluster compatibility is not certified.
+**Source version:** 1.5.0 (unreleased). Public Salt interface is versioned; live-cluster compatibility is not certified.
 The 4.x manager lab used 4.14.12. For Wazuh 5.0.0, manager diagnostics and
 enrollment request paths were checked against the packaged OpenAPI spec, not a
 running cluster. Version parsing tests also use a synthetic 5.0.4 response;
@@ -289,3 +289,9 @@ salt-call --local wazuh_vulnerability.count wazuh-states-vulnerabilities-example
 
 Для `wazuh_group.present` в 4.x выберите `source` или `policies`, но не оба.
 Оба режима заменяют `agent.conf` целиком. См. [примеры политик](https://github.com/glebrodionov94/wazuh-formula/blob/main/docs/policies.md).
+
+## Отдельные операции 1.5.0
+
+- [Снимок и восстановление XML Manager](docs/backup.md): только Linux. Восстановление изменённого файла требует остановленной и замаскированной в systemd службы и двух заранее одобренных контрольных сумм. Это не резервная копия данных и ключей всего сервера.
+- [Последовательный рестарт 4.x](docs/rolling.md): отдельный masterless-контроллер, явный план, журнал, запрет повтора при неопределённом результате. Стенд с несколькими Manager ещё не проверен. Не включайте в обычный highstate.
+- [Сертификаты в `wazuh_health.check`](docs/health.md) и `wazuh_certificate.valid`: опциональная проверка локальных файлов без записи.

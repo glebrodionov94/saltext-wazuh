@@ -267,3 +267,105 @@ def test_real_client_read_only(monkeypatch):
         result = health.check()
         assert result["ok"] and "secret" not in str(result)
         assert [c.request.method for c in http.calls] == ["POST", "GET", "GET", "GET"]
+
+
+_CERT = {"cert_path": "/fixtures/secret.pem"}
+_FULL_CERT = {
+    "cert_path": "/fixtures/second.pem",
+    "hostname": "secret.example",
+    "key_path": "/fixtures/secret.key",
+    "ca_path": "/fixtures/root.pem",
+    "min_days": 10,
+}
+
+
+def valid_cert(**options):
+    return {
+        "valid": True,
+        "errors": [],
+        "days_remaining": 10,
+        "not_before": "2026-01-01T00:00:00+00:00",
+        "not_after": "2027-01-01T00:00:00+00:00",
+        "san_match": True if "hostname" in options else None,
+        "key_match": True if "key_path" in options else None,
+        "ca_verified": True if "ca_path" in options else None,
+        "raw": "secret",
+    }
+
+
+def test_local_certificates(manager):
+    health, _ = manager
+    validate = Mock(side_effect=valid_cert)
+    health.__salt__["wazuh_certificate.validate"] = validate
+    assert "certificates" not in health.check()["checks"]
+    validate.assert_not_called()
+    report = health.check(certificates=[_CERT, _FULL_CERT])
+    assert report["ok"] is True
+    assert report["checks"]["certificates"] == {"ok": True, "total": 2, "failed": 0}
+    assert validate.call_args_list == [call(**_CERT), call(**_FULL_CERT)]
+    assert "secret" not in str(report)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None, True, {}, {"valid": True}, {"valid": False, "errors": ["secret"]},
+        RuntimeError("/fixtures/secret.key"),
+        *[
+            {**valid_cert(**_FULL_CERT), key: value}
+            for key, value in [
+                ("valid", 1), ("valid", "true"), ("errors", ["secret"]), ("errors", None),
+                ("days_remaining", 9), ("days_remaining", 10.0), ("san_match", None),
+                ("ca_verified", 1), ("key_match", False),
+            ]
+        ],
+    ],
+)
+def test_certificate_failures_are_counted_and_redacted(manager, bad):
+    health, _ = manager
+    validate = Mock(side_effect=[bad, valid_cert()])
+    health.__salt__["wazuh_certificate.validate"] = validate
+    report = health.check(certificates=[_FULL_CERT, _CERT])
+    assert report["ok"] is False
+    assert report["checks"]["certificates"] == {"ok": False, "total": 2, "failed": 1}
+    assert validate.call_count == 2
+    assert "secret" not in str(report)
+
+
+def test_missing_validator_and_unavailable_manager(manager):
+    health, _ = manager
+    health.client.side_effect = ConfigError("secret")
+    report = health.check(certificates=[_CERT])
+    assert report["checks"]["certificates"] == {"ok": False, "total": 1, "failed": 1}
+    health.__salt__["wazuh_certificate.validate"] = valid_cert
+    report = health.check(certificates=[_CERT])
+    assert report["checks"]["certificates"]["ok"] is True
+    assert report["ok"] is False
+
+
+@pytest.mark.parametrize(
+    "certificates",
+    [
+        False, {}, [], "secret", [_CERT, None], [_CERT, {}], [_CERT, _CERT],
+        [{"cert_path": f"/fixtures/{i}.pem"} for i in range(65)],
+        *[
+            [_CERT, {**_FULL_CERT, field: value}]
+            for field, value in [
+                ("cert_path", "../secret"), ("cert_path", "/a/../secret"), ("cert_path", 1),
+                ("key_path", "//host/share"), ("key_path", None), ("ca_path", ""),
+                ("ca_path", "/secret" + chr(10)), ("hostname", "*.example"), ("hostname", None),
+                ("hostname", "secret:443"), ("min_days", True), ("min_days", "1"),
+                ("min_days", -1), ("min_days", 36501), ("password", "secret"),
+            ]
+        ],
+    ],
+)
+def test_certificate_options_rejected_before_io(manager, certificates):
+    health, _ = manager
+    validate = Mock(side_effect=valid_cert)
+    health.__salt__["wazuh_certificate.validate"] = validate
+    with pytest.raises(ConfigError) as exc:
+        health.check(certificates=certificates)
+    assert "secret" not in str(exc.value)
+    health.client.assert_not_called()
+    validate.assert_not_called()
