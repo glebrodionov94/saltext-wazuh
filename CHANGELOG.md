@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 (unreleased)
+
+- Pin the agent name for name lookups and optionally explicit IDs; recheck desired
+  membership before exact removals. Support first assignment on Wazuh 4 inventory
+  records where `never_connected` has no `group` field.
+- Recognize Wazuh 4.14's `filename` for rules and verify uploads by fetching
+  the raw file instead of trusting a potentially stale directory listing.
+- Exercise local API roles, policies, rule files and decoders in opt-in lab tests.
+
 ## 1.1.0 (unreleased)
 
 - `wazuh_group.present` accepts optional `source` and `saltenv`. Validate XML before

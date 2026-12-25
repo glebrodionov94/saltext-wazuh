@@ -91,3 +91,22 @@ def test_existing_rule_requires_explicit_update(api, monkeypatch, tmp_path):
     result = wazuh_ruleset.file_present("local_rules.xml", "rules", "salt://rule.xml")
     assert result["result"] is False
     assert not any(call.args[0] == "PUT" for call in api.request.call_args_list)
+
+
+def test_wazuh_414_filename_field(api):
+    api.items.return_value = [{"filename": "lab.xml", "relative_dirname": "etc/rules"}]
+    api.request.return_value = XML
+    assert current_rule(api, "rules", "lab.xml") == rule_digest("rules", XML)
+
+
+def test_create_verifies_raw_file_not_stale_directory(api, monkeypatch, tmp_path):
+    path = tmp_path / "agent.xml"
+    path.write_text(XML)
+    monkeypatch.setattr(wazuh_ruleset, "__salt__", {"cp.cache_file": lambda *a, **k: path}, raising=False)
+    monkeypatch.setattr(wazuh_ruleset, "__opts__", {}, raising=False)
+    monkeypatch.setattr(wazuh_ruleset, "client", lambda *a: nullcontext(api))
+    api.items.return_value = []
+    api.request.return_value = XML
+    result = wazuh_ruleset.file_present("lab.xml", "rules", "salt://agent.xml")
+    assert result["result"] is True
+    assert [c.args[0] for c in api.request.call_args_list] == ["PUT", "GET"]

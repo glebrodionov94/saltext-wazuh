@@ -1,7 +1,7 @@
 """Manage user rules and decoders on Wazuh 4.x through documented APIs."""
 from saltext.wazuh.utils.errors import ConfigError, ProtocolError
 from saltext.wazuh.utils.files import read_source
-from saltext.wazuh.utils.ruleset import current_rule, rule_digest, rule_path, write_rule
+from saltext.wazuh.utils.ruleset import current_rule, read_digest, rule_digest, rule_path, write_rule
 from saltext.wazuh.utils.salt import client, ret, state_error
 
 __virtualname__ = "wazuh_ruleset"
@@ -32,7 +32,7 @@ def file_present(name, kind, source, allow_update=False, saltenv="base", profile
             if __opts__.get("test", False):
                 return ret(name, None, "User ruleset file would be updated", changes)
             write_rule(api, kind, name, xml, overwrite=old is not None)
-            if current_rule(api, kind, name) != desired:
+            if read_digest(api, kind, name) != desired:
                 raise ProtocolError("Ruleset file write could not be verified")
         return ret(name, comment="User ruleset file reconciled", changes=changes)
     except Exception as exc:

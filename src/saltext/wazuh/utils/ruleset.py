@@ -20,15 +20,21 @@ def rule_digest(kind, xml):
 
 def current_rule(api, kind, name):
     require_major(api, 4)
-    path, directory = rule_path(kind, name)
-    key = "file" if kind == "rules" else "filename"
-    items = api.items(f"/{kind}/files", {"relative_dirname": directory})
+    _, directory = rule_path(kind, name)
+    items = api.items(f"/{kind}/files", {"relative_dirname": directory, "filename": name})
     matches = [item for item in items if isinstance(item, dict) and
-               item.get(key) == name and item.get("relative_dirname") == directory]
+               item.get("filename", item.get("file")) == name and item.get("relative_dirname") == directory]
     if not matches:
         return None
     if len(matches) != 1:
         raise ProtocolError("Ambiguous user ruleset filename")
+    return read_digest(api, kind, name)
+
+
+def read_digest(api, kind, name):
+    """Read an existing file directly: directory listings can lag a successful PUT."""
+    require_major(api, 4)
+    path, directory = rule_path(kind, name)
     xml = api.request("GET", path, params={"relative_dirname": directory, "raw": "true"}, raw=True)
     return rule_digest(kind, xml)
 

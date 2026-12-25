@@ -17,7 +17,7 @@ Real Wazuh API checks are explicitly opt-in:
     # Inject WAZUH_TEST_PASSWORD through your secret manager.
     python -m pytest -m integration
 
-These tests only read the live API. Before production acceptance, run an
+Without the lab flags these tests only read the live API. Before production acceptance, run an
 isolated cluster with dedicated credentials, verify state create/update/no-op
 and test mode, token lifecycle on 5.x, RBAC denial and partial failures,
 large inventories, TLS rotation, and loss of connectivity. Do not point mutation
@@ -41,3 +41,18 @@ may count against login limits. The read-only cases use the variables above.
 For real group reconciliation also run `tests/resources.py` from
 [wazuh-formula](https://github.com/glebrodionov94/wazuh-formula) in the isolated
 manager guest. This is a mutating acceptance test, never a production smoke check.
+
+## Opt-in role, policy and XML mutations (1.2.0)
+
+Never set `WAZUH_MUTATION_LAB` on a shared or production manager. Only in a
+disposable systemd-nspawn guest with loopback networking, an isolated Salt
+configuration at `/srv/lab/conf/minion` (JSON, mode 0600), a private file root
+at `/srv/lab/wazuh-formula` and a trusted `https://localhost:55000` 4.x profile:
+
+    WAZUH_MUTATION_LAB=1 python -m pytest -q tests/integration/test_local_resources.py
+
+Reserve rule ID 119913 for this isolated lab. These cases use real Salt states
+and check a temporary API role, policy, relationship and local rule/decoder files.
+They do not assign permissions to a user or restart the manager. Inspect for
+residual `saltlab*` resources if the guest is interrupted. The companion formula
+also tests name-pinned membership writes with a temporary inventory entry.

@@ -6,7 +6,7 @@ An independent, production-oriented Salt extension for Wazuh API and Indexer adm
 Use the separate [wazuh-formula](https://github.com/glebrodionov94/wazuh-formula)
 formula to manage packages, services and OSSEC configuration. This package manages Wazuh resources after deployment.
 
-**Source version:** 1.1.0 (unreleased). Public Salt interface is versioned; live-cluster compatibility is not certified.
+**Source version:** 1.2.0 (unreleased). Public Salt interface is versioned; live-cluster compatibility is not certified.
 The implementation references Wazuh 4.14.7, the 5.0.4 release branch and the upstream 5.x development API.
 The 5.x profile is contract-tested against 5.0.4; do not assume every 5.x release exposes identical endpoints.
 
@@ -110,22 +110,28 @@ production:
 server-01:
   wazuh_agent.managed:
     - identifier: '001'
+    - verify_name: true
     - groups:
       - production
     - require:
       - wazuh_group: production
 
-production-shared-config:
-  wazuh_group.configuration:
-    - name: production
-    - source: salt://wazuh-config/production-agent.conf
-    - require:
-      - wazuh_group: production
 ```
+
+Use `wazuh_group.configuration` only as an alternative to the `source` option,
+not as a second writer of the same file. Apply group creation before planning
+memberships for a group that does not yet exist.
 
 `wazuh_agent.managed` adds memberships by default. Set `exact: true` to
 remove other non-default groups; it never deletes the agent or explicitly removes
-the default group. Enrollment must already have taken place.
+the default group. The agent must already exist in inventory. With a supplied
+ID, set `verify_name: true` to require its registered name to match the state
+name before planning, before each write and at verification. For compatibility
+an ID alone still permits a descriptive state name. Name-only lookup always
+pins the resolved identity. These reads cannot lock the manager against another
+writer: serialize changes per agent, inspect partial results and re-plan if the
+inventory changes. Wazuh 4 can omit `group` on `never_connected` records before
+their first assignment; other missing membership data is an error.
 
 ```yaml
 automation-reader:

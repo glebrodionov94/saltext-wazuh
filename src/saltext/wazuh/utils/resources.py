@@ -66,10 +66,15 @@ def delete_group(client, name):
     return client.request("DELETE", "/groups", params={"groups_list": name})
 
 
-def memberships(client, identifier):
+def memberships(client, identifier, expected_name=None):
     item = get_agent(client, identifier)
     if item is None:
         raise ConfigError("Agent does not exist")
+    if expected_name is not None and item.get("name") != expected_name:
+        raise ConfigError("Agent name does not match the requested ID")
+    # Wazuh 4 omits the field before the first assignment on new inventory records.
+    if "group" not in item and item.get("status") == "never_connected" and client.profile.api_major == 4:
+        return set()
     value = item.get("group")
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise ProtocolError("Agent response does not contain group membership")
