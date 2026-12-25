@@ -1,5 +1,5 @@
 """Manage Wazuh agent inventory and group membership."""
-from saltext.wazuh.utils.client import agent_id, csv_ids, segment
+from saltext.wazuh.utils.client import agent_id
 from saltext.wazuh.utils.errors import ConfigError
 from saltext.wazuh.utils.resources import agents, get_agent, group_membership, memberships, require_major
 from saltext.wazuh.utils.salt import client

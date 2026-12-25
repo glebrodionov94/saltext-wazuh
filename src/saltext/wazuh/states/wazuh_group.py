@@ -1,0 +1,93 @@
+"""Declarative Wazuh groups and shared configuration."""
+from saltext.wazuh.utils.errors import ConfigError, ProtocolError
+from saltext.wazuh.utils.resources import (
+    create_group,
+    delete_group,
+    group_config_hash,
+    group_id,
+    groups,
+    named,
+    set_group_config,
+)
+from saltext.wazuh.utils.salt import client, ret, state_error
+from saltext.wazuh.utils.xml import digest
+
+__virtualname__ = "wazuh_group"
+
+
+def __virtual__():
+    return __virtualname__
+
+
+def present(name, profile="default"):
+    """Ensure the group exists. Supports Salt test mode."""
+    changes = {}
+    try:
+        group_id(name)
+        with client(__salt__, profile) as api:
+            if named(groups(api), name):
+                return ret(name, comment="Group already exists")
+            changes = {"old": None, "new": name}
+            if __opts__.get("test", False):
+                return ret(name, None, "Group would be created", changes)
+            create_group(api, name)
+            if not named(groups(api), name):
+                raise ProtocolError("Group creation could not be verified")
+        return ret(name, comment="Group created", changes=changes)
+    except Exception as exc:
+        return state_error(name, exc, {"attempted": changes} if changes else None)
+
+
+def absent(name, confirm=False, profile="default"):
+    """Ensure a non-default group is absent; deletion must be explicit."""
+    changes = {}
+    try:
+        group_id(name)
+        if name == "default":
+            raise ConfigError("The default group cannot be deleted")
+        with client(__salt__, profile) as api:
+            if not named(groups(api), name):
+                return ret(name, comment="Group already absent")
+            if confirm is not True:
+                raise ConfigError("Group deletion requires confirm=True")
+            changes = {"old": name, "new": None}
+            if __opts__.get("test", False):
+                return ret(name, None, "Group would be deleted", changes)
+            delete_group(api, name)
+            if named(groups(api), name):
+                raise ProtocolError("Group deletion could not be verified")
+        return ret(name, comment="Group deleted", changes=changes)
+    except Exception as exc:
+        return state_error(name, exc, {"attempted": changes} if changes else None)
+
+
+def configuration(name, source, saltenv="base", profile="default"):
+    """Manage a complete shared agent.conf from a salt:// file.
+
+    Compare canonical XML digests; only digests appear in changes. Source must be
+    trusted and must not contain credentials: fileserver content is not private.
+    """
+    changes = {}
+    try:
+        group_id(name)
+        if not isinstance(source, str) or not source.startswith("salt://"):
+            raise ConfigError("Configuration source must be a salt:// URL")
+        path = __salt__["cp.cache_file"](source, saltenv=saltenv)
+        if not path:
+            raise ConfigError("Unable to cache configuration source")
+        with open(path, encoding="utf-8") as handle:
+            xml = handle.read(2 * 1024 * 1024 + 1)
+        desired = digest(xml)
+        with client(__salt__, profile) as api:
+            current = group_config_hash(api, name)
+            if current == desired:
+                return ret(name, comment="Shared configuration already matches")
+            changes = {"old_sha256": current, "new_sha256": desired}
+            if __opts__.get("test", False):
+                return ret(name, None, "Shared configuration would be updated", changes)
+            set_group_config(api, name, xml)
+            if group_config_hash(api, name) != desired:
+                raise ProtocolError("Shared configuration update could not be verified")
+        return ret(name, comment="Shared configuration updated", changes=changes)
+    except Exception as exc:
+        return state_error(name, exc, {"attempted": changes} if changes else None)
