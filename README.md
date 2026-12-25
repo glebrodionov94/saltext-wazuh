@@ -12,6 +12,8 @@ enrollment request paths were checked against the packaged OpenAPI spec, not a
 running cluster. Version parsing tests also use a synthetic 5.0.4 response;
 that is not a release or compatibility claim. Verify each optional API separately.
 
+[Справочник на русском: команды и состояния Salt 1.5.0](docs/modules-ru.md)
+
 ## Installation
 
 Install on a dedicated management minion (and optionally the master for runners),
