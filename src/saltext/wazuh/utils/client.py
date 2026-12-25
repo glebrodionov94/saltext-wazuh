@@ -30,7 +30,7 @@ def integer_id(value):
 
 
 def agent_id(value):
-    if not isinstance(value, str) or not value.isascii() or not value.isdigit():
+    if not isinstance(value, str) or len(value) < 3 or not value.isascii() or not value.isdigit():
         raise ConfigError("Expected an agent ID string (preserve leading zeros)")
     if int(value) == 0:
         raise ConfigError("Manager agent ID 000 is not allowed")

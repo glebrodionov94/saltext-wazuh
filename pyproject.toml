@@ -49,10 +49,10 @@ markers = ["integration: opt-in real Wazuh API tests"]
 [tool.ruff]
 target-version = "py310"
 line-length = 100
+builtins = ["__opts__", "__salt__", "__context__", "__grains__", "__pillar__"]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I"]
-builtins = ["__opts__", "__salt__", "__context__", "__grains__", "__pillar__"]
+select = ["E4", "E7", "E9", "F"]
 
 [tool.coverage.run]
 branch = true

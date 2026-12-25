@@ -2,8 +2,8 @@
 import hashlib
 from xml.etree import ElementTree as ET
 
-from defusedxml.ElementTree import fromstring
 from defusedxml.common import DefusedXmlException
+from defusedxml.ElementTree import fromstring
 
 from .errors import ConfigError
 

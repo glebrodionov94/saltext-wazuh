@@ -149,4 +149,4 @@ def validate_config(client, node=None):
     if client.profile.api_major == 4 and node is None:
         return client.request("GET", "/manager/configuration/validation")
     return client.request("GET", "/cluster/configuration/validation",
-                          params={"nodes_list": node} if node else None)
+                          params={"nodes_list": segment(node)} if node else None)
