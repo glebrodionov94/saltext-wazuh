@@ -134,12 +134,16 @@ class ManagerClient(HTTPClient):
         # A few successful endpoints (e.g. configuration upload) return only message/error.
         return data if "data" in value else {}
 
-    def request(self, method, path, params=None, body=None, raw_xml=None, raw=False):
+    def request(self, method, path, params=None, body=None, raw_xml=None, raw=False,
+                binary=None):
         if not self.token:
             self.authenticate()
         headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/json"}
         options = {"params": params, "headers": headers}
-        if raw_xml is not None:
+        if binary is not None:
+            headers["Content-Type"] = "application/octet-stream"
+            options["data"] = binary
+        elif raw_xml is not None:
             headers["Content-Type"] = "application/xml"
             options["data"] = raw_xml.encode("utf-8")
         elif body is not None:
@@ -207,11 +211,14 @@ class ManagerClient(HTTPClient):
 
 
 class IndexerClient(HTTPClient):
-    """Read-only operations on the separate OpenSearch endpoint."""
+    """Authenticated JSON operations on the separate OpenSearch endpoint."""
 
     def get(self, path, params=None):
+        return self.request("GET", path, params=params)
+
+    def request(self, method, path, params=None, body=None):
         response = self._send(
-            "GET", path, params=params,
+            method, path, params=params, json=body,
             auth=(self.profile.username, self.profile.password),
             headers={"Accept": "application/json"},
         )

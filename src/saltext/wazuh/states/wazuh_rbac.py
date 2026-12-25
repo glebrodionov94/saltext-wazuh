@@ -2,7 +2,7 @@
 from saltext.wazuh.utils.client import integer_id
 from saltext.wazuh.utils.config import resolve_sdb
 from saltext.wazuh.utils.errors import ConfigError, ProtocolError
-from saltext.wazuh.utils.resources import create_user, rbac_find, rbac_items, rbac_relation
+from saltext.wazuh.utils.resources import create_user, rbac_find, rbac_items, rbac_relation, remove_rbac
 from saltext.wazuh.utils.salt import client, ret, state_error
 
 __virtualname__ = "wazuh_rbac"
@@ -159,5 +159,32 @@ def user_present(name, password_ref, profile="default"):
             password = resolve_sdb(password_ref, __salt__.get("sdb.get"))
             create_user(api, name, password)
         return ret(name, comment="API user created", changes=changes)
+    except Exception as exc:
+        return state_error(name, exc, {"attempted": changes} if changes else None)
+
+
+def absent(name, kind, identifier, confirm=False, profile="default"):
+    """Ensure a custom user, role or policy is absent; require matching name and ID."""
+    changes = {}
+    try:
+        if kind not in ("users", "roles", "policies"):
+            raise ConfigError("Only users, roles and policies can be removed")
+        identifier = integer_id(identifier)
+        if identifier < 100:
+            raise ConfigError("Built-in security resources cannot be removed")
+        with client(__salt__, profile) as api:
+            resource = rbac_find(api, kind, name)
+            if resource is None:
+                # A reused numeric ID must never be treated as the requested resource.
+                if any(integer_id(x["id"]) == identifier for x in rbac_items(api, kind)):
+                    raise ConfigError("RBAC resource ID and expected name do not match")
+                return ret(name, comment="RBAC resource already absent")
+            if integer_id(resource["id"]) != identifier or confirm is not True:
+                raise ConfigError("RBAC deletion requires matching ID and confirm=True")
+            changes = {"removed_id": identifier}
+            if __opts__.get("test", False):
+                return ret(name, None, "RBAC resource would be removed", changes)
+            remove_rbac(api, kind, identifier, name)
+        return ret(name, comment="RBAC resource removed", changes=changes)
     except Exception as exc:
         return state_error(name, exc, {"attempted": changes} if changes else None)

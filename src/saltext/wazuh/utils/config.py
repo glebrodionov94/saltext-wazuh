@@ -21,6 +21,8 @@ class Profile:
     api_major: int = 4
     cert: tuple[str, str] | None = field(default=None, repr=False)
     trust_env: bool = False
+    managed_indices: tuple[str, ...] = ()
+    allow_content_writes: bool = False
 
 
 def _integer(value, name, minimum, maximum):
@@ -105,6 +107,14 @@ def load_profile(config, profile="default", service="manager", resolver=None):
     major = options.get("api_major", 4)
     if type(major) is not int or major not in (4, 5):
         raise ConfigError("api_major must be 4 or 5")
+    managed_indices = options.get("managed_indices", [])
+    if not isinstance(managed_indices, (list, tuple)) or not all(
+        isinstance(index, str) and index for index in managed_indices
+    ):
+        raise ConfigError("managed_indices must be a list of concrete index names")
+    content_writes = options.get("allow_content_writes", False)
+    if type(content_writes) is not bool:
+        raise ConfigError("allow_content_writes must be boolean")
     return Profile(
         url=url.rstrip("/"),
         username=secret("username"),
@@ -118,4 +128,6 @@ def load_profile(config, profile="default", service="manager", resolver=None):
         api_major=major,
         cert=(cert, key) if cert else None,
         trust_env=trust_env,
+        managed_indices=tuple(managed_indices),
+        allow_content_writes=content_writes,
     )
