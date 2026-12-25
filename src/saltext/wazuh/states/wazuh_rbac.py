@@ -1,7 +1,8 @@
 """Declarative RBAC for Wazuh API accounts, not Indexer/Dashboard users."""
 from saltext.wazuh.utils.client import integer_id
+from saltext.wazuh.utils.config import resolve_sdb
 from saltext.wazuh.utils.errors import ConfigError, ProtocolError
-from saltext.wazuh.utils.resources import rbac_find, rbac_items, rbac_relation
+from saltext.wazuh.utils.resources import create_user, rbac_find, rbac_items, rbac_relation
 from saltext.wazuh.utils.salt import client, ret, state_error
 
 __virtualname__ = "wazuh_rbac"
@@ -56,6 +57,8 @@ def policy_present(name, policy, allow_update=False, profile="default"):
             old = rbac_find(api, "policies", name)
             if old and _policy(old.get("policy")) == desired:
                 return ret(name, comment="Policy already matches")
+            if old and integer_id(old["id"]) < 100:
+                raise ConfigError("Built-in policy modification is not supported")
             if old and allow_update is not True:
                 raise ConfigError("Policy differs; set allow_update=True to change permissions")
             changes = {"action": "update" if old else "create", "policy": name}
@@ -133,3 +136,28 @@ def user_roles(name, roles, exact=False, confirm_removal=False, profile="default
 def role_policies(name, policies, exact=False, confirm_removal=False, profile="default"):
     """Ensure a role has named policies (additive by default)."""
     return _relationship(name, "roles", "policies", policies, exact, confirm_removal, profile)
+
+
+def user_present(name, password_ref, profile="default"):
+    """Ensure an API account exists; only resolve the initial password on creation.
+
+    Password rotation is deliberately separate; passwords cannot be read back
+    or compared, and must not be passed through Salt job arguments.
+    """
+    changes = {}
+    try:
+        if not isinstance(name, str) or not name:
+            raise ConfigError("Username must be nonempty")
+        if not isinstance(password_ref, str) or not password_ref.startswith("sdb://"):
+            raise ConfigError("A valid sdb:// credential reference is required")
+        with client(__salt__, profile) as api:
+            if rbac_find(api, "users", name):
+                return ret(name, comment="API user already exists; password unchanged")
+            changes = {"created": name}
+            if __opts__.get("test", False):
+                return ret(name, None, "API user would be created", changes)
+            password = resolve_sdb(password_ref, __salt__.get("sdb.get"))
+            create_user(api, name, password)
+        return ret(name, comment="API user created", changes=changes)
+    except Exception as exc:
+        return state_error(name, exc, {"attempted": changes} if changes else None)

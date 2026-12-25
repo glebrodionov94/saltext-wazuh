@@ -7,7 +7,7 @@ Use the separate [wazuh-saltstack](https://github.com/glebrodionov94/wazuh-salts
 formula to install packages, services and certificates. This package manages Wazuh resources after deployment.
 
 **Status:** 0.1.0 development preview. Live-cluster compatibility is not certified.
-The implementation references Wazuh 4.14.7 and the upstream 5.x development API.
+The implementation references Wazuh 4.14.7, the 5.0.4 release branch and the upstream 5.x development API.
 The 5.x profile is experimental; do not assume every 5.x release exposes identical endpoints.
 
 ## Installation
@@ -61,9 +61,8 @@ wazuh:
 ```
 
 Configure your own Salt SDB provider before using the example URIs.
-A locally protected literal password is also supported. Master runners in this
-release require locally resolved literal credentials; SDB is supported by minion
-execution and state modules. Never store real passwords in this repository or pass
+A locally protected literal password is also supported. Master runners resolve SDB through the master's local configuration; execution and
+state modules resolve it on the management minion. Never store real passwords in this repository or pass
 them as Salt CLI arguments. TLS verification cannot be disabled.
 If using a public CA, omit `ca_bundle`; optional `client_cert` and `client_key`
 enable client-certificate authentication in addition to the configured credentials.
@@ -82,7 +81,8 @@ manager status commands. Version-specific functions refuse unsupported profiles.
 | wazuh_cluster | status, nodes, health |
 | wazuh_indexer | info, health, nodes, stats (read-only) |
 | wazuh_token | list, create, revoke (5.x; secret saved to a private file) |
-| wazuh_rbac | list, get, create_role, create_policy, update_policy, attach, detach |
+| wazuh_rbac | list, get, create_user, rotate_password, create_role, create_policy, update_policy, attach, detach, remove |
+| wazuh_inventory | get (4.x Syscollector, read-only) |
 | wazuh_ruleset | rules, decoders, rule_files, decoder_files (4.x read-only) |
 
 ```bash
@@ -147,8 +147,10 @@ attach-reader-policy:
 
 Existing policy modification requires `allow_update: true`. RBAC associations are
 additive unless `exact: true` and removal is explicitly confirmed via
-`confirm_removal: true`. Existing API users can be assigned roles through
-`wazuh_rbac.user_roles`. Group deletion requires `confirm: true`.
+`confirm_removal: true`. API users can be created through `wazuh_rbac.user_present` with a local
+`password_ref: sdb://...` and assigned roles through `wazuh_rbac.user_roles`.
+Password rotation is separate and explicitly confirmed; built-in account rotation
+is not supported. Custom RBAC deletion requires confirmation and matching ID/name. Group deletion requires `confirm: true`.
 Run states in `test=True` first:
 
 ```bash
@@ -167,8 +169,8 @@ salt 'wazuh-controller' wazuh_token.create address=wazuh.example.org \
     output_file=/root/wazuh-enrollment-token ttl=1h max_uses=10
 ```
 
-Run only on a trusted POSIX controller. The path must be absolute, in a private
-directory and nonexistent. The secret is stored with mode 0600; only metadata is
+Run only on a trusted POSIX controller. The path must be absolute, in a directory owned by the Salt process and not writable
+by group/others, and nonexistent. The secret is stored with mode 0600; only metadata is
 returned to Salt. Deliver the credential through an approved secret-management
 channel, revoke unused tokens, and delete the local file when no longer needed.
 Token creation is intentionally not an idempotent state.

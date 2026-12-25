@@ -79,7 +79,8 @@ class HTTPClient:
         try:
             response = self.session.request(
                 method, self.profile.url + path,
-                timeout=self.profile.timeout, allow_redirects=False, **kwargs,
+                timeout=self.profile.timeout, verify=self.profile.verify,
+                allow_redirects=False, **kwargs,
             )
         except requests.RequestException:
             raise APIError(f"{method} request failed (transport or TLS error)") from None

@@ -1,7 +1,15 @@
 """Read and manage Wazuh API roles, policies, and user relationships."""
 from saltext.wazuh.utils.client import integer_id
+from saltext.wazuh.utils.config import resolve_sdb
 from saltext.wazuh.utils.errors import ConfigError
-from saltext.wazuh.utils.resources import rbac_find, rbac_items, rbac_relation
+from saltext.wazuh.utils.resources import (
+    create_user as _create_user,
+    rbac_find,
+    rbac_items,
+    rbac_relation,
+    remove_rbac,
+    rotate_user_password,
+)
 from saltext.wazuh.utils.salt import client
 
 __virtualname__ = "wazuh_rbac"
@@ -61,3 +69,27 @@ def detach(kind, identifier, related, identifiers, confirm=False, profile="defau
         raise ConfigError("RBAC detach requires confirm=True")
     with client(__salt__, profile) as api:
         return rbac_relation(api, kind, identifier, related, identifiers, present=False)
+
+
+def create_user(username, password_ref, profile="default"):
+    """Create an API user using a local SDB reference; never pass a password as a CLI argument."""
+    password = resolve_sdb(password_ref, __salt__.get("sdb.get"))
+    with client(__salt__, profile) as api:
+        return _create_user(api, username, password)
+
+
+def rotate_password(identifier, password_ref, confirm=False, profile="default"):
+    """Explicitly rotate a custom API user's password; not an idempotent operation."""
+    if confirm is not True:
+        raise ConfigError("Password rotation requires confirm=True")
+    password = resolve_sdb(password_ref, __salt__.get("sdb.get"))
+    with client(__salt__, profile) as api:
+        return rotate_user_password(api, identifier, password)
+
+
+def remove(kind, identifier, expected_name, confirm=False, profile="default"):
+    """Remove a custom user, role or policy; verify both ID and name before mutation."""
+    if confirm is not True:
+        raise ConfigError("RBAC deletion requires confirm=True")
+    with client(__salt__, profile) as api:
+        return remove_rbac(api, kind, identifier, expected_name)

@@ -29,6 +29,21 @@ def _integer(value, name, minimum, maximum):
     return value
 
 
+def resolve_sdb(uri, resolver):
+    """Resolve an explicit SDB URI, rejecting the unresolved URI fallback."""
+    if not isinstance(uri, str) or not uri.startswith("sdb://"):
+        raise ConfigError("A valid sdb:// credential reference is required")
+    if resolver is None:
+        raise ConfigError("SDB resolver is unavailable")
+    try:
+        value = resolver(uri)
+    except Exception:
+        raise ConfigError("Unable to resolve Wazuh credential") from None
+    if not isinstance(value, str) or not value or value.startswith("sdb://"):
+        raise ConfigError("SDB credential could not be resolved")
+    return value
+
+
 def load_profile(config, profile="default", service="manager", resolver=None):
     """Resolve sdb:// secrets using Salt's local SDB resolver, never interpolate URLs."""
     if not isinstance(config, Mapping):
@@ -48,12 +63,7 @@ def load_profile(config, profile="default", service="manager", resolver=None):
     def secret(key):
         value = options.get(key)
         if isinstance(value, str) and value.startswith("sdb://"):
-            if resolver is None:
-                raise ConfigError("SDB resolver is unavailable")
-            try:
-                value = resolver(value)
-            except Exception:
-                raise ConfigError("Unable to resolve Wazuh credential") from None
+            value = resolve_sdb(value, resolver)
         if not isinstance(value, str) or not value:
             raise ConfigError(f"{key} must be a nonempty string")
         return value

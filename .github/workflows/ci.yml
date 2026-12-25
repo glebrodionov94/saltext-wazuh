@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.10', '3.11', '3.12', '3.13']
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -34,9 +34,11 @@ jobs:
       matrix:
         include:
           - salt: '3006.*'
-            python: '3.10'
+            python: '3.11'
           - salt: '3007.*'
             python: '3.11'
+          - salt: '3008.*'
+            python: '3.14'
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6

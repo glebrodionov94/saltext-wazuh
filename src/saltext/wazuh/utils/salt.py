@@ -12,6 +12,10 @@ def client(salt, profile="default", service="manager"):
 
 
 def master_client(opts, profile="default", resolver=None):
+    if resolver is None:
+        def resolver(uri):
+            from salt.utils.sdb import sdb_get
+            return sdb_get(uri, opts, strict=True)
     return ManagerClient(load_profile(opts.get("wazuh", {}), profile, resolver=resolver))
 
 

@@ -150,3 +150,41 @@ def validate_config(client, node=None):
         return client.request("GET", "/manager/configuration/validation")
     return client.request("GET", "/cluster/configuration/validation",
                           params={"nodes_list": segment(node)} if node else None)
+
+
+def create_user(client, username, password):
+    if not isinstance(username, str) or not username:
+        raise ConfigError("Username must be nonempty")
+    client.request("POST", "/security/users", body={"username": username, "password": password})
+    user = rbac_find(client, "users", username)
+    if user is None:
+        raise ProtocolError("User creation could not be verified")
+    return {"id": integer_id(user["id"]), "username": username}
+
+
+def rotate_user_password(client, identifier, password):
+    identifier = integer_id(identifier)
+    # Wazuh reserves IDs 0..99 for built-in security resources. This extension
+    # intentionally excludes built-in credential rotation.
+    if identifier < 100:
+        raise ConfigError("Built-in user password rotation is not supported")
+    client.request("PUT", f"/security/users/{identifier}", body={"password": password})
+    return True
+
+
+def remove_rbac(client, kind, identifier, expected_name):
+    if kind not in ("users", "roles", "policies"):
+        raise ConfigError("Only users, roles and policies can be removed")
+    identifier = integer_id(identifier)
+    if identifier < 100:
+        raise ConfigError("Built-in security resources cannot be removed")
+    key = _RBAC[kind]
+    items = rbac_items(client, kind)
+    matches = [item for item in items if integer_id(item["id"]) == identifier]
+    if len(matches) != 1 or matches[0].get(key) != expected_name:
+        raise ConfigError("RBAC resource ID and expected name do not match")
+    query_key = {"users": "user_ids", "roles": "role_ids", "policies": "policy_ids"}[kind]
+    client.request("DELETE", f"/security/{kind}", params={query_key: str(identifier)})
+    if any(integer_id(item["id"]) == identifier for item in rbac_items(client, kind)):
+        raise ProtocolError("RBAC removal could not be verified")
+    return True
