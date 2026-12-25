@@ -1,0 +1,69 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unit:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.11', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: python -m pip install '.[tests,dev]'
+      - run: ruff check --select E4,E7,E9,F src tests
+      - run: python -m compileall -q src tests
+      - run: python -m pytest -m 'not integration' --cov=saltext.wazuh --cov-report=term-missing
+  salt-loader:
+    name: Salt loader ${{ matrix.salt }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - salt: '3006.*'
+            python: '3.10'
+          - salt: '3007.*'
+            python: '3.11'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install . 'salt==${{ matrix.salt }}' distro looseversion msgpack PyYAML Jinja2 pyzmq tornado psutil packaging
+      - run: |
+          config="$(mktemp -d)"
+          printf 'file_client: local\n' > "$config/minion"
+          salt-call --local --config-dir="$config" --retcode-passthrough --out=json sys.list_functions wazuh_group > "$config/functions.json"
+          python -c "import json; d=json.load(open('$config/functions.json')); assert 'wazuh_group.list' in d['local'], d"
+          salt-call --local --config-dir="$config" --retcode-passthrough --out=json sys.list_state_functions wazuh_agent > "$config/states.json"
+          python -c "import json; d=json.load(open('$config/states.json')); assert 'wazuh_agent.managed' in d['local'], d"
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check dist/*
+      - run: python -m pip install dist/*.whl
+      - run: |
+          python -c "from importlib.metadata import entry_points; assert any(e.name == 'saltext.wazuh' for e in entry_points(group='salt.loader'))"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
